@@ -86,7 +86,7 @@
         .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; min-width: 640px; }
         #market-table { min-width: 760px; }
-        th, td { padding: 14px 10px; text-align: right; white-space: nowrap; }
+        th, td { padding: 14px 16px; text-align: right; white-space: nowrap; }
         th:first-child, td:first-child { text-align: left; }
         #market-table th:nth-child(2), #market-table td:nth-child(2), #market-table th:nth-child(3), #market-table td:nth-child(3) { text-align: left; }
         .t-left th, .t-left td { text-align: left; }
@@ -170,14 +170,14 @@
         }
     </style>
     <style>
-    th, td { padding: 12px 8px; }
-    .spark { width: 70px; }
-    @media (min-width: 769px) {
-        .sidebar { width: 200px; }
-        main { padding: 32px 24px; }
-        #search { min-width: 280px; }
-    }
-</style>
+        th, td { padding: 12px 8px; }
+        .spark { width: 70px; }
+        @media (min-width: 769px) {
+            .sidebar { width: 200px; }
+            main { padding: 32px 24px; }
+            #search { min-width: 280px; }
+        }
+    </style>
 </head>
 <body>
 <div class="app">
@@ -201,7 +201,7 @@
                 <p id="status">Loading...</p>
             </div>
             <div class="actions">
-                <input id="search" type="search" placeholder="Search coin (e.g. bitcoin, sol)">
+                <input id="search" type="search" placeholder="Search any coin (e.g. pepe, sol)">
                 <button id="refresh-btn" class="btn">Force Update Data</button>
             </div>
         </div>
@@ -386,7 +386,9 @@
         updatedAt: null,
         countdown: REFRESH_SECONDS,
         loading: false,
-        modal: { id: null, days: 7, req: 0 }
+        modal: { id: null, days: 7, req: 0 },
+        extra: [],
+        extraIds: asArray(load('alphatrack_extra', []))
     };
 
     /* ---------- helpers ---------- */
@@ -438,7 +440,8 @@
         return Math.floor(s / 86400) + ' d ago';
     }
     function coinById(id) {
-        for (var i = 0; i < state.coins.length; i++) { if (state.coins[i].id === id) { return state.coins[i]; } }
+        var all = allCoins();
+        for (var i = 0; i < all.length; i++) { if (all[i].id === id) { return all[i]; } }
         return null;
     }
     function ch24(c) { return c.price_change_percentage_24h_in_currency !== undefined ? c.price_change_percentage_24h_in_currency : c.price_change_percentage_24h; }
@@ -538,6 +541,7 @@
             state.countdown = REFRESH_SECONDS;
             $('refresh-btn').disabled = false;
             if (!usedCache && m.status === 'fulfilled') { checkAlerts(); }
+            loadExtras();
             fillCoinSelects();
             render();
         });
@@ -579,7 +583,7 @@
     }
 
     function visibleCoins() {
-        var list = state.coins.slice();
+        var list = (state.view === 'watchlist' || state.search.trim()) ? allCoins() : state.coins.slice();
         if (state.view === 'watchlist') { list = list.filter(function (c) { return state.watch.indexOf(c.id) !== -1; }); }
         var q = state.search.trim().toLowerCase();
         if (q) {
@@ -629,7 +633,7 @@
     /* ---------- coin selects ---------- */
 
     function coinOptions(selected) {
-        return state.coins.map(function (c) {
+        return allCoins().map(function (c) {
             return '<option value="' + esc(c.id) + '"' + (c.id === selected ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(c.symbol.toUpperCase()) + ')</option>';
         }).join('');
     }
@@ -642,7 +646,7 @@
         var from = $('cv-from'), to = $('cv-to'), pf = from.value || 'bitcoin', pt = to.value || 'usd';
         from.innerHTML = coinOptions(pf);
         to.innerHTML = '<optgroup label="Currency"><option value="usd">USD ($)</option><option value="inr">INR (₹)</option><option value="eur">EUR (€)</option></optgroup>' +
-            '<optgroup label="Coins">' + state.coins.map(function (c) {
+            '<optgroup label="Coins">' + allCoins().map(function (c) {
                 return '<option value="coin:' + esc(c.id) + '">' + esc(c.name) + ' (' + esc(c.symbol.toUpperCase()) + ')</option>';
             }).join('') + '</optgroup>';
         to.value = pt;
@@ -892,6 +896,57 @@
         renderStatus();
     }
 
+    /* ---------- extra coins (search beyond top 50) ---------- */
+
+    function allCoins() {
+        var seen = {}, out = [];
+        state.coins.concat(state.extra).forEach(function (c) {
+            if (!seen[c.id]) { seen[c.id] = true; out.push(c); }
+        });
+        return out;
+    }
+
+    function loadExtras() {
+        if (!state.extraIds.length) { return; }
+        getJSON(API + '/coins/markets?vs_currency=' + state.currency + '&ids=' + state.extraIds.join(',') + '&sparkline=true&price_change_percentage=24h,7d').then(function (list) {
+            if (!Array.isArray(list)) { return; }
+            state.extra = list;
+            fillCoinSelects();
+            render();
+        }).catch(function () { /* keep old extras */ });
+    }
+
+    var searchTimer = null, lastRemote = '';
+    function searchSoon() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(searchRemote, 700);
+    }
+    function searchRemote() {
+        var q = state.search.trim().toLowerCase();
+        if (q.length < 2 || q === lastRemote) { return; }
+        var local = allCoins().filter(function (c) {
+            return c.name.toLowerCase().indexOf(q) !== -1 || c.symbol.toLowerCase().indexOf(q) !== -1 || c.id.indexOf(q) !== -1;
+        }).length;
+        if (local >= 3) { return; }
+        lastRemote = q;
+        getJSON(API + '/search?query=' + encodeURIComponent(q)).then(function (res) {
+            var found = res && Array.isArray(res.coins) ? res.coins.slice(0, 5) : [];
+            var ids = found.map(function (c) { return c.id; }).filter(function (id) { return !coinById(id); });
+            if (!ids.length) { return null; }
+            return getJSON(API + '/coins/markets?vs_currency=' + state.currency + '&ids=' + ids.join(',') + '&sparkline=true&price_change_percentage=24h,7d');
+        }).then(function (list) {
+            if (!Array.isArray(list)) { return; }
+            list.forEach(function (c) {
+                if (!coinById(c.id)) { state.extra.push(c); }
+                if (state.extraIds.indexOf(c.id) === -1) { state.extraIds.push(c.id); }
+            });
+            state.extraIds = state.extraIds.slice(-30);
+            save('alphatrack_extra', state.extraIds);
+            fillCoinSelects();
+            renderRows();
+        }).catch(function () { lastRemote = ''; });
+    }
+
     /* ---------- events ---------- */
 
     $('nav').addEventListener('click', function (e) {
@@ -927,7 +982,7 @@
         renderRows();
     });
 
-    $('search').addEventListener('input', function (e) { state.search = e.target.value; renderRows(); });
+    $('search').addEventListener('input', function (e) { state.search = e.target.value; renderRows(); searchSoon(); });
     $('refresh-btn').addEventListener('click', function () { if (state.view === 'news') { loadNews(true); } refresh(); });
 
     $('pf-form').addEventListener('submit', function (e) {
@@ -969,6 +1024,7 @@
         state.currency = e.target.value;
         save('alphatrack_currency', state.currency);
         state.coins = [];
+        state.extra = [];
         refresh();
         render();
     });
