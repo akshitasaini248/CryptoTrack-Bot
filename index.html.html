@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AlphaTrack | Crypto Market Dashboard</title>
+    <style>
+        :root {
+            --bg: #121212;
+            --panel: #1e222d;
+            --panel-2: #1a1a1a;
+            --border: #2d3343;
+            --text: #ffffff;
+            --muted: #848e9c;
+            --green: #39FF14;
+            --red: #ff4d5e;
+            --gold: #ffd54a;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; }
+        .app { display: flex; min-height: 100vh; }
+        .hidden { display: none !important; }
+
+        /* Sidebar */
+        .sidebar { width: 230px; background: var(--panel-2); border-right: 1px solid #333; padding: 24px 16px; flex-shrink: 0; }
+        .logo { font-size: 1.4rem; font-weight: 700; color: var(--green); margin: 0 0 24px 12px; letter-spacing: 0.5px; }
+        .nav { list-style: none; }
+        .nav button {
+            width: 100%; text-align: left; background: none; border: none; color: var(--muted);
+            padding: 12px 15px; margin-bottom: 5px; border-radius: 8px; cursor: pointer; font-size: 1rem; transition: 0.3s; white-space: nowrap;
+        }
+        .nav button:hover { background: var(--border); color: var(--green); }
+        .nav button.active { background: var(--border); color: var(--green); font-weight: 600; }
+
+        /* Main */
+        main { flex: 1; min-width: 0; padding: 32px 36px; max-width: 1300px; margin: 0 auto; }
+        .topbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+        .topbar h1 { font-size: 1.9rem; }
+        #status { color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
+        .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+        input, select {
+            background: var(--panel); border: 1px solid var(--border); color: var(--text);
+            padding: 10px 14px; border-radius: 8px; font-size: 0.95rem; outline: none; min-width: 0;
+        }
+        input:focus, select:focus { border-color: var(--green); }
+        select option, select optgroup { background: #1a1a1a; color: #fff; }
+        #search { min-width: 220px; }
+
+        .btn {
+            background: var(--green); color: #000; border: none; padding: 10px 20px; border-radius: 8px;
+            font-weight: bold; cursor: pointer; transition: 0.3s; font-size: 0.95rem;
+        }
+        .btn:hover { box-shadow: 0 0 15px rgba(57, 255, 20, 0.5); transform: scale(1.03); }
+        .btn:disabled { opacity: 0.6; cursor: wait; transform: none; box-shadow: none; }
+        .btn.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
+        .btn.ghost:hover { border-color: var(--green); color: var(--green); box-shadow: none; }
+        .btn.danger:hover { border-color: var(--red); color: var(--red); }
+
+        .banner { background: rgba(255, 77, 94, 0.12); border: 1px solid var(--red); color: #ff9aa4; padding: 12px 16px; border-radius: 10px; margin-bottom: 20px; font-size: 0.95rem; }
+        .banner.info { background: rgba(255, 193, 7, 0.1); border-color: #ffc107; color: #ffd866; }
+
+        /* Cards */
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 18px; margin-bottom: 26px; }
+        .card {
+            background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.35); transition: all 0.3s ease;
+        }
+        .stats .card:hover { transform: translateY(-4px); border-color: var(--green); box-shadow: 0 12px 26px rgba(57, 255, 20, 0.12); }
+        .card .label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1.3px; margin-bottom: 10px; }
+        .card .value { font-size: 1.6rem; font-weight: 700; color: var(--green); }
+        .card .sub { color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
+        .card h2 { font-size: 1.1rem; margin-bottom: 14px; }
+        .card + .card, .stats + .card, .card + .table-wrap { margin-top: 22px; }
+        .stats .card + .card { margin-top: 0; }
+
+        /* Forms */
+        .form-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+        .field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 150px; }
+        .field label, .settings-card label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; }
+        .field input, .field select { width: 100%; }
+        .hint { color: var(--muted); font-size: 0.85rem; margin-top: 12px; line-height: 1.5; }
+
+        /* Table */
+        .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 640px; }
+        #market-table { min-width: 760px; }
+        th, td { padding: 14px 16px; text-align: right; white-space: nowrap; }
+        th:first-child, td:first-child { text-align: left; }
+        #market-table th:nth-child(2), #market-table td:nth-child(2), #market-table th:nth-child(3), #market-table td:nth-child(3) { text-align: left; }
+        .t-left th, .t-left td { text-align: left; }
+        thead th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--border); font-weight: 600; }
+        thead th[data-sort] { cursor: pointer; user-select: none; }
+        thead th[data-sort]:hover { color: var(--green); }
+        tbody tr { border-bottom: 1px solid #262b38; transition: background 0.2s; }
+        tbody tr:last-child { border-bottom: none; }
+        tbody tr:hover { background: #252a38; }
+        .coin { display: flex; align-items: center; gap: 10px; }
+        .coin img { width: 26px; height: 26px; border-radius: 50%; }
+        .coin .name { font-weight: 600; }
+        .coin .sym { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; margin-left: 4px; }
+        .coin-link { cursor: pointer; }
+        .coin-link:hover .name { color: var(--green); text-decoration: underline; }
+        .up { color: var(--green); }
+        .down { color: var(--red); }
+        .star { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #4a5163; transition: 0.2s; }
+        .star:hover { color: var(--gold); transform: scale(1.2); }
+        .star.on { color: var(--gold); }
+        .x-btn { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+        .x-btn:hover { border-color: var(--red); color: var(--red); }
+        .spark { width: 100px; height: 32px; display: block; margin-left: auto; }
+        .empty { padding: 50px 20px; text-align: center; color: var(--muted); white-space: normal; }
+        .badge { padding: 3px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 600; }
+        .badge.active { background: rgba(57, 255, 20, 0.12); color: var(--green); }
+        .badge.done { background: rgba(255, 213, 74, 0.14); color: var(--gold); }
+
+        /* News */
+        .news-list { display: grid; gap: 14px; }
+        .news-item { display: block; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; text-decoration: none; color: var(--text); transition: 0.25s; }
+        .news-item:hover { border-color: var(--green); transform: translateY(-2px); }
+        .news-item h3 { font-size: 1.02rem; margin-bottom: 6px; line-height: 1.4; }
+        .news-item p { color: var(--muted); font-size: 0.88rem; line-height: 1.5; margin-bottom: 8px; }
+        .news-item .meta { color: #6c7689; font-size: 0.78rem; }
+
+        /* Converter */
+        .conv-result { font-size: 1.8rem; font-weight: 700; color: var(--green); margin-top: 22px; word-break: break-word; }
+        .conv-sub { color: var(--muted); margin-top: 8px; }
+        .conv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 18px; }
+        .conv-grid div { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+        .conv-grid small { display: block; color: var(--muted); margin-bottom: 4px; }
+
+        /* Settings */
+        .settings-card { max-width: 560px; }
+        .settings-card .row { margin-bottom: 20px; }
+        .settings-card label { display: block; margin-bottom: 8px; }
+
+        /* Modal */
+        .modal-bg { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+        .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; width: 100%; max-width: 720px; max-height: 92vh; overflow-y: auto; padding: 24px; }
+        .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+        .modal-head .coin img { width: 36px; height: 36px; }
+        .modal-head h2 { font-size: 1.3rem; }
+        .modal-price { font-size: 1.8rem; font-weight: 700; margin-bottom: 4px; }
+        .ranges { display: flex; gap: 8px; margin: 16px 0 10px; flex-wrap: wrap; }
+        .ranges button { background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+        .ranges button.on, .ranges button:hover { color: var(--green); border-color: var(--green); }
+        .chart-box { position: relative; background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; min-height: 260px; }
+        .chart-box svg { width: 100%; height: 240px; display: block; }
+        .chart-tip { position: absolute; top: 10px; left: 14px; font-size: 0.85rem; color: var(--muted); pointer-events: none; }
+        .chart-msg { color: var(--muted); text-align: center; padding: 100px 10px; }
+        .mini-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 14px; }
+        .mini-stats div { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.95rem; }
+        .mini-stats small { display: block; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+
+        /* Toasts */
+        #toasts { position: fixed; top: 16px; right: 16px; display: flex; flex-direction: column; gap: 10px; z-index: 60; max-width: calc(100vw - 32px); }
+        .toast { background: var(--panel); border: 1px solid var(--gold); color: var(--text); padding: 12px 16px; border-radius: 10px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); cursor: pointer; max-width: 360px; font-size: 0.92rem; line-height: 1.4; }
+
+        .disclaimer { color: #5d6678; font-size: 0.8rem; margin-top: 24px; text-align: center; }
+
+        @media (max-width: 768px) {
+            .app { flex-direction: column; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #333; padding: 14px 12px 8px; }
+            .logo { margin: 0 0 10px 6px; }
+            .nav { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+            .nav button { margin: 0; text-align: center; padding: 10px 12px; font-size: 0.9rem; }
+            main { padding: 20px 14px; width: 100%; }
+            #search { min-width: 0; flex: 1; }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <div class="logo">AlphaTrack</div>
+        <ul class="nav" id="nav">
+            <li><button class="active" data-view="market">Market Overview</button></li>
+            <li><button data-view="watchlist">Watchlist</button></li>
+            <li><button data-view="portfolio">Portfolio</button></li>
+            <li><button data-view="alerts">Price Alerts</button></li>
+            <li><button data-view="news">News</button></li>
+            <li><button data-view="converter">Converter</button></li>
+            <li><button data-view="settings">Settings</button></li>
+        </ul>
+    </aside>
+
+    <main>
+        <div class="topbar">
+            <div>
+                <h1 id="view-title">Market Overview</h1>
+                <p id="status">Loading...</p>
+            </div>
+            <div class="actions">
+                <input id="search" type="search" placeholder="Search coin (e.g. bitcoin, sol)">
+                <button id="refresh-btn" class="btn">Force Update Data</button>
+            </div>
+        </div>
+
+        <div id="banner" class="banner hidden"></div>
+
+        <!-- Market + Watchlist -->
+        <section id="sec-market">
+            <div id="stats" class="stats">
+                <div class="card"><div class="label">Total Market Cap</div><div class="value" id="st-mcap">--</div><div class="sub" id="st-mcap-sub">&nbsp;</div></div>
+                <div class="card"><div class="label">24h Volume</div><div class="value" id="st-vol">--</div><div class="sub">All coins</div></div>
+                <div class="card"><div class="label">BTC Dominance</div><div class="value" id="st-dom">--</div><div class="sub">Share of total market cap</div></div>
+                <div class="card"><div class="label">Fear &amp; Greed Index</div><div class="value" id="st-fng">--</div><div class="sub" id="st-fng-sub">&nbsp;</div></div>
+            </div>
+            <div class="table-wrap">
+                <table id="market-table">
+                    <thead>
+                        <tr>
+                            <th data-sort="rank">#</th>
+                            <th></th>
+                            <th>Coin</th>
+                            <th data-sort="price">Price</th>
+                            <th data-sort="ch24">24h</th>
+                            <th data-sort="ch7">7d</th>
+                            <th data-sort="mcap">Market Cap</th>
+                            <th>Last 7 Days</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+            <p class="hint">Tip: click a coin name to see its price chart.</p>
+        </section>
+
+        <!-- Portfolio -->
+        <section id="sec-portfolio" class="hidden">
+            <div class="stats">
+                <div class="card"><div class="label">Total Value</div><div class="value" id="pf-value">--</div><div class="sub">At current prices</div></div>
+                <div class="card"><div class="label">Invested</div><div class="value" id="pf-cost">--</div><div class="sub">From your buy prices</div></div>
+                <div class="card"><div class="label">Profit / Loss</div><div class="value" id="pf-pl">--</div><div class="sub" id="pf-pl-sub">&nbsp;</div></div>
+            </div>
+            <div class="card">
+                <h2>Add a holding</h2>
+                <form id="pf-form" class="form-row">
+                    <div class="field"><label for="pf-coin">Coin</label><select id="pf-coin"></select></div>
+                    <div class="field"><label for="pf-qty">Quantity</label><input id="pf-qty" type="number" step="any" min="0" placeholder="e.g. 0.5" required></div>
+                    <div class="field"><label for="pf-buy" id="pf-buy-label">Buy price per coin</label><input id="pf-buy" type="number" step="any" min="0" placeholder="optional"></div>
+                    <button class="btn" type="submit">Add</button>
+                </form>
+                <p class="hint">Buy price is in your selected currency. Your portfolio is saved only in this browser. Nothing is sent anywhere.</p>
+            </div>
+            <div class="table-wrap" style="margin-top:22px">
+                <table class="t-left" id="pf-table">
+                    <thead><tr><th>Coin</th><th>Quantity</th><th>Price</th><th>Value</th><th>Profit / Loss</th><th></th></tr></thead>
+                    <tbody id="pf-rows"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Alerts -->
+        <section id="sec-alerts" class="hidden">
+            <div class="card">
+                <h2>New price alert</h2>
+                <form id="al-form" class="form-row">
+                    <div class="field"><label for="al-coin">Coin</label><select id="al-coin"></select></div>
+                    <div class="field"><label for="al-dir">When price goes</label>
+                        <select id="al-dir"><option value="above">Above</option><option value="below">Below</option></select></div>
+                    <div class="field"><label for="al-target" id="al-target-label">Target price</label><input id="al-target" type="number" step="any" min="0" required></div>
+                    <button class="btn" type="submit">Add alert</button>
+                </form>
+                <p class="hint" id="al-hint"></p>
+            </div>
+            <div class="table-wrap" style="margin-top:22px">
+                <table class="t-left">
+                    <thead><tr><th>Coin</th><th>Condition</th><th>Status</th><th></th></tr></thead>
+                    <tbody id="al-rows"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- News -->
+        <section id="sec-news" class="hidden">
+            <div id="news-list" class="news-list"></div>
+        </section>
+
+        <!-- Converter -->
+        <section id="sec-converter" class="hidden">
+            <div class="card">
+                <h2>Crypto converter</h2>
+                <div class="form-row">
+                    <div class="field"><label for="cv-amount">Amount</label><input id="cv-amount" type="number" step="any" min="0" value="1"></div>
+                    <div class="field"><label for="cv-from">From coin</label><select id="cv-from"></select></div>
+                    <button class="btn ghost" id="cv-swap" type="button" title="Swap">⇄</button>
+                    <div class="field"><label for="cv-to">To</label><select id="cv-to"></select></div>
+                </div>
+                <div class="conv-result" id="cv-result">--</div>
+                <div class="conv-sub" id="cv-sub"></div>
+                <div class="conv-grid" id="cv-grid"></div>
+            </div>
+        </section>
+
+        <!-- Settings -->
+        <section id="sec-settings" class="hidden">
+            <div class="card settings-card">
+                <div class="row">
+                    <label for="currency">Currency</label>
+                    <select id="currency">
+                        <option value="usd">USD ($)</option>
+                        <option value="inr">INR (₹)</option>
+                        <option value="eur">EUR (€)</option>
+                    </select>
+                </div>
+                <div class="row">
+                    <label>Browser notifications (for price alerts)</label>
+                    <button class="btn ghost" id="notif-btn" type="button">Enable notifications</button>
+                    <p class="hint" id="notif-hint"></p>
+                </div>
+                <div class="row">
+                    <label>Saved data</label>
+                    <button class="btn ghost danger" id="clear-watch" type="button">Clear watchlist</button>
+                    <button class="btn ghost danger" id="clear-pf" type="button">Clear portfolio</button>
+                    <button class="btn ghost danger" id="clear-al" type="button">Clear alerts</button>
+                </div>
+                <p class="hint">Your settings, watchlist, portfolio and alerts are saved in this browser only.</p>
+            </div>
+        </section>
+
+        <p class="disclaimer">Data from CoinGecko, alternative.me and CryptoCompare. For information only, not financial advice.</p>
+    </main>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<div id="modal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="m-title">
+    <div class="modal">
+        <div class="modal-head">
+            <div class="coin"><img id="m-img" src="" alt=""><h2 id="m-title"></h2></div>
+            <button class="btn ghost" id="m-close" type="button">Close</button>
+        </div>
+        <div class="modal-price" id="m-price"></div>
+        <div id="m-change"></div>
+        <div class="ranges" id="m-ranges">
+            <button data-days="1">24h</button>
+            <button data-days="7" class="on">7d</button>
+            <button data-days="30">30d</button>
+            <button data-days="365">1y</button>
+        </div>
+        <div class="chart-box" id="m-chart"></div>
+        <div class="mini-stats" id="m-stats"></div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    var REFRESH_SECONDS = 60;
+    var API = 'https://api.coingecko.com/api/v3';
+    var FNG_URL = 'https://api.alternative.me/fng/?limit=1';
+    var NEWS_URL = 'https://min-api.cryptocompare.com/data/v2/news/?lang=EN';
+
+    var TITLES = {
+        market: 'Market Overview', watchlist: 'Watchlist', portfolio: 'Portfolio',
+        alerts: 'Price Alerts', news: 'Crypto News', converter: 'Converter', settings: 'Settings'
+    };
+
+    var state = {
+        view: 'market',
+        coins: [],
+        global: null,
+        fng: null,
+        rates: null,          // {usd:1, inr:x, eur:y} relative to USD
+        ratesAt: 0,
+        news: null,
+        newsAt: 0,
+        search: '',
+        sort: { key: 'rank', dir: 1 },
+        currency: load('alphatrack_currency', 'usd'),
+        watch: asArray(load('alphatrack_watch', [])),
+        portfolio: asArray(load('alphatrack_portfolio', [])).filter(validHolding),
+        alerts: asArray(load('alphatrack_alerts', [])).filter(validAlert),
+        updatedAt: null,
+        countdown: REFRESH_SECONDS,
+        loading: false,
+        modal: { id: null, days: 7, req: 0 }
+    };
+
+    /* ---------- helpers ---------- */
+
+    function asArray(v) { return Array.isArray(v) ? v : []; }
+    function validHolding(h) { return h && typeof h.id === 'string' && typeof h.qty === 'number' && h.qty > 0; }
+    function validAlert(a) { return a && typeof a.id === 'string' && typeof a.target === 'number' && (a.dir === 'above' || a.dir === 'below'); }
+
+    function load(key, fallback) {
+        try {
+            var raw = localStorage.getItem(key);
+            var v = raw ? JSON.parse(raw) : fallback;
+            return v === null ? fallback : v;
+        } catch (e) { return fallback; }
+    }
+    function save(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage unavailable */ }
+    }
+    var $ = function (id) { return document.getElementById(id); };
+
+    function esc(text) {
+        return String(text === null || text === undefined ? '' : text).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function safeUrl(u) { return /^https?:\/\//i.test(String(u)) ? String(u) : '#'; }
+
+    function money(value, compact, cur) {
+        if (value === null || value === undefined || isNaN(value)) { return '--'; }
+        var opts = { style: 'currency', currency: (cur || state.currency).toUpperCase() };
+        if (compact) { opts.notation = 'compact'; opts.maximumFractionDigits = 2; }
+        else { opts.maximumFractionDigits = Math.abs(value) < 1 ? 6 : 2; }
+        try { return new Intl.NumberFormat('en-US', opts).format(value); }
+        catch (e) { return String(value); }
+    }
+    function num(value, digits) {
+        if (value === null || value === undefined || isNaN(value)) { return '--'; }
+        return new Intl.NumberFormat('en-US', { maximumFractionDigits: digits === undefined ? 8 : digits }).format(value);
+    }
+    function pct(value) {
+        if (value === null || value === undefined || isNaN(value)) { return '<span>--</span>'; }
+        var cls = value >= 0 ? 'up' : 'down';
+        return '<span class="' + cls + '">' + (value >= 0 ? '▲' : '▼') + ' ' + Math.abs(value).toFixed(2) + '%</span>';
+    }
+    function timeAgo(unixSeconds) {
+        var s = Math.max(0, Math.floor(Date.now() / 1000 - unixSeconds));
+        if (s < 3600) { return Math.max(1, Math.floor(s / 60)) + ' min ago'; }
+        if (s < 86400) { return Math.floor(s / 3600) + ' h ago'; }
+        return Math.floor(s / 86400) + ' d ago';
+    }
+    function coinById(id) {
+        for (var i = 0; i < state.coins.length; i++) { if (state.coins[i].id === id) { return state.coins[i]; } }
+        return null;
+    }
+    function ch24(c) { return c.price_change_percentage_24h_in_currency !== undefined ? c.price_change_percentage_24h_in_currency : c.price_change_percentage_24h; }
+    function ch7(c) { return c.price_change_percentage_7d_in_currency; }
+
+    // Convert between fiat currencies using rates relative to USD. Returns null if unknown.
+    function convert(amount, from, to) {
+        if (from === to) { return amount; }
+        var r = state.rates;
+        if (!r || !r[from] || !r[to]) { return null; }
+        return amount / r[from] * r[to];
+    }
+
+    function sparkline(prices, positive) {
+        if (!prices || prices.length < 2) { return ''; }
+        var step = Math.max(1, Math.floor(prices.length / 40));
+        var pts = [];
+        for (var i = 0; i < prices.length; i += step) { pts.push(prices[i]); }
+        var min = Math.min.apply(null, pts), max = Math.max.apply(null, pts), range = max - min || 1;
+        var path = pts.map(function (p, i) {
+            return ((i / (pts.length - 1)) * 100).toFixed(1) + ',' + (30 - ((p - min) / range) * 28).toFixed(1);
+        }).join(' ');
+        return '<svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' +
+            (positive ? '#39FF14' : '#ff4d5e') + '" stroke-width="1.6" stroke-linejoin="round" points="' + path + '"/></svg>';
+    }
+
+    function coinCell(c) {
+        return '<div class="coin coin-link" data-open="' + esc(c.id) + '"><img src="' + esc(c.image) + '" alt="" loading="lazy"><span><span class="name">' +
+            esc(c.name) + '</span><span class="sym">' + esc(c.symbol) + '</span></span></div>';
+    }
+
+    /* ---------- network ---------- */
+
+    function getJSON(url) {
+        var controller = new AbortController();
+        var timer = setTimeout(function () { controller.abort(); }, 12000);
+        return fetch(url, { signal: controller.signal }).then(function (res) {
+            clearTimeout(timer);
+            if (!res.ok) {
+                throw new Error(res.status === 429 ? 'Rate limit reached (HTTP 429). Please wait a minute.' : 'HTTP ' + res.status);
+            }
+            return res.json();
+        }).catch(function (e) {
+            clearTimeout(timer);
+            if (e.name === 'AbortError') { throw new Error('Request timed out'); }
+            throw e;
+        });
+    }
+
+    function cacheKey() { return 'alphatrack_cache_' + state.currency; }
+
+    function refresh() {
+        if (state.loading) { return; }
+        state.loading = true;
+        $('refresh-btn').disabled = true;
+        $('status').textContent = 'Updating...';
+
+        var cur = state.currency;
+        var reqs = [
+            getJSON(API + '/coins/markets?vs_currency=' + cur + '&order=market_cap_desc&per_page=50&page=1&sparkline=true&price_change_percentage=24h,7d'),
+            getJSON(API + '/global'),
+            getJSON(FNG_URL)
+        ];
+        var needRates = !state.rates || Date.now() - state.ratesAt > 10 * 60 * 1000;
+        reqs.push(needRates ? getJSON(API + '/simple/price?ids=bitcoin&vs_currencies=usd,inr,eur') : Promise.resolve(null));
+
+        Promise.allSettled(reqs).then(function (r) {
+            var m = r[0], g = r[1], f = r[2], x = r[3];
+            var usedCache = false;
+
+            if (m.status === 'fulfilled' && Array.isArray(m.value)) {
+                state.coins = m.value;
+                state.updatedAt = new Date();
+                showBanner('', '');
+                save(cacheKey(), { t: Date.now(), coins: state.coins });
+            } else {
+                var cached = load(cacheKey(), null);
+                var reason = m.reason && m.reason.message ? m.reason.message : 'Could not load prices';
+                if (cached && cached.coins && cached.coins.length) {
+                    state.coins = cached.coins;
+                    state.updatedAt = new Date(cached.t);
+                    usedCache = true;
+                    showBanner('info', 'Showing saved data from ' + state.updatedAt.toLocaleTimeString() + '. ' + reason);
+                } else {
+                    showBanner('error', 'Could not load prices: ' + reason);
+                }
+            }
+            if (g.status === 'fulfilled' && g.value && g.value.data) { state.global = g.value.data; }
+            if (f.status === 'fulfilled' && f.value && f.value.data && f.value.data[0]) { state.fng = f.value.data[0]; }
+            if (x.status === 'fulfilled' && x.value && x.value.bitcoin && x.value.bitcoin.usd) {
+                var b = x.value.bitcoin;
+                state.rates = { usd: 1, inr: b.inr / b.usd, eur: b.eur / b.usd };
+                state.ratesAt = Date.now();
+            }
+
+            state.loading = false;
+            state.countdown = REFRESH_SECONDS;
+            $('refresh-btn').disabled = false;
+            if (!usedCache && m.status === 'fulfilled') { checkAlerts(); }
+            fillCoinSelects();
+            render();
+        });
+    }
+
+    function showBanner(kind, text) {
+        var el = $('banner');
+        if (!text) { el.className = 'banner hidden'; el.textContent = ''; return; }
+        el.className = 'banner' + (kind === 'info' ? ' info' : '');
+        el.textContent = text;
+    }
+
+    function toast(message) {
+        var el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = message;
+        el.addEventListener('click', function () { el.remove(); });
+        $('toasts').appendChild(el);
+        setTimeout(function () { el.remove(); }, 15000);
+    }
+
+    /* ---------- market + watchlist ---------- */
+
+    function renderStats() {
+        var g = state.global, cur = state.currency;
+        if (g) {
+            $('st-mcap').textContent = money(g.total_market_cap && g.total_market_cap[cur], true);
+            var chg = g.market_cap_change_percentage_24h_usd;
+            $('st-mcap-sub').innerHTML = typeof chg === 'number' ? pct(chg) + ' in 24h' : '&nbsp;';
+            $('st-vol').textContent = money(g.total_volume && g.total_volume[cur], true);
+            $('st-dom').textContent = g.market_cap_percentage && typeof g.market_cap_percentage.btc === 'number' ? g.market_cap_percentage.btc.toFixed(1) + '%' : '--';
+        }
+        if (state.fng) {
+            var v = parseInt(state.fng.value, 10);
+            $('st-fng').textContent = v;
+            $('st-fng').style.color = 'hsl(' + Math.round(v * 1.2) + ', 85%, 55%)';
+            $('st-fng-sub').textContent = state.fng.value_classification;
+        }
+    }
+
+    function visibleCoins() {
+        var list = state.coins.slice();
+        if (state.view === 'watchlist') { list = list.filter(function (c) { return state.watch.indexOf(c.id) !== -1; }); }
+        var q = state.search.trim().toLowerCase();
+        if (q) {
+            list = list.filter(function (c) {
+                return c.name.toLowerCase().indexOf(q) !== -1 || c.symbol.toLowerCase().indexOf(q) !== -1 || c.id.indexOf(q) !== -1;
+            });
+        }
+        var key = state.sort.key, dir = state.sort.dir;
+        var val = function (c) {
+            if (key === 'price') { return c.current_price; }
+            if (key === 'ch24') { return ch24(c); }
+            if (key === 'ch7') { return ch7(c); }
+            if (key === 'mcap') { return c.market_cap; }
+            return c.market_cap_rank;
+        };
+        list.sort(function (a, b) {
+            var x = val(a), y = val(b);
+            if (x === null || x === undefined) { x = -Infinity; }
+            if (y === null || y === undefined) { y = -Infinity; }
+            return key === 'rank' ? (x - y) * dir : (y - x) * dir;
+        });
+        return list;
+    }
+
+    function renderRows() {
+        var list = visibleCoins(), body = $('rows');
+        if (!list.length) {
+            var msg;
+            if (!state.coins.length) { msg = state.loading ? 'Loading prices...' : 'No data yet. Press "Force Update Data" to try again.'; }
+            else if (state.view === 'watchlist' && !state.watch.length) { msg = 'Your watchlist is empty. Click the star next to a coin to add it.'; }
+            else { msg = 'No coins match your search.'; }
+            body.innerHTML = '<tr><td colspan="8" class="empty">' + esc(msg) + '</td></tr>';
+            return;
+        }
+        body.innerHTML = list.map(function (c) {
+            var on = state.watch.indexOf(c.id) !== -1, c7 = ch7(c);
+            var positive = typeof c7 === 'number' ? c7 >= 0 : (ch24(c) || 0) >= 0;
+            return '<tr><td>' + esc(c.market_cap_rank || '-') + '</td>' +
+                '<td><button class="star' + (on ? ' on' : '') + '" data-id="' + esc(c.id) + '" title="Add to watchlist" aria-label="Toggle watchlist">' + (on ? '★' : '☆') + '</button></td>' +
+                '<td>' + coinCell(c) + '</td>' +
+                '<td>' + money(c.current_price) + '</td><td>' + pct(ch24(c)) + '</td><td>' + pct(c7) + '</td>' +
+                '<td>' + money(c.market_cap, true) + '</td>' +
+                '<td>' + sparkline(c.sparkline_in_7d && c.sparkline_in_7d.price, positive) + '</td></tr>';
+        }).join('');
+    }
+
+    /* ---------- coin selects ---------- */
+
+    function coinOptions(selected) {
+        return state.coins.map(function (c) {
+            return '<option value="' + esc(c.id) + '"' + (c.id === selected ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(c.symbol.toUpperCase()) + ')</option>';
+        }).join('');
+    }
+    function fillCoinSelects() {
+        if (!state.coins.length) { return; }
+        ['pf-coin', 'al-coin'].forEach(function (id) {
+            var el = $(id), prev = el.value;
+            el.innerHTML = coinOptions(prev || 'bitcoin');
+        });
+        var from = $('cv-from'), to = $('cv-to'), pf = from.value || 'bitcoin', pt = to.value || 'usd';
+        from.innerHTML = coinOptions(pf);
+        to.innerHTML = '<optgroup label="Currency"><option value="usd">USD ($)</option><option value="inr">INR (₹)</option><option value="eur">EUR (€)</option></optgroup>' +
+            '<optgroup label="Coins">' + state.coins.map(function (c) {
+                return '<option value="coin:' + esc(c.id) + '">' + esc(c.name) + ' (' + esc(c.symbol.toUpperCase()) + ')</option>';
+            }).join('') + '</optgroup>';
+        to.value = pt;
+        if (!to.value) { to.value = 'usd'; }
+    }
+
+    /* ---------- portfolio ---------- */
+
+    function renderPortfolio() {
+        var cur = state.currency, body = $('pf-rows');
+        $('pf-buy-label').textContent = 'Buy price per coin (' + cur.toUpperCase() + ')';
+        if (!state.portfolio.length) {
+            body.innerHTML = '<tr><td colspan="6" class="empty">No holdings yet. Add your first coin above.</td></tr>';
+            $('pf-value').textContent = '--'; $('pf-cost').textContent = '--'; $('pf-pl').textContent = '--';
+            $('pf-pl').className = 'value'; $('pf-pl-sub').innerHTML = '&nbsp;';
+            return;
+        }
+        var totalValue = 0, totalCost = 0, valueWithCost = 0, hasCost = false, missingBuy = false;
+        body.innerHTML = state.portfolio.map(function (h, i) {
+            var c = coinById(h.id);
+            var price = c ? c.current_price : null;
+            var value = price === null ? null : h.qty * price;
+            if (value !== null) { totalValue += value; }
+            var cost = null;
+            if (h.buy !== null && h.buy !== undefined) { cost = convert(h.qty * h.buy, h.cur, cur); }
+            var plCell = '<span class="hint" style="margin:0">--</span>';
+            if (cost !== null && value !== null) {
+                var pl = value - cost, plp = cost > 0 ? pl / cost * 100 : null;
+                totalCost += cost; valueWithCost += value; hasCost = true;
+                plCell = '<span class="' + (pl >= 0 ? 'up' : 'down') + '">' + (pl >= 0 ? '+' : '-') + money(Math.abs(pl)) + '</span> ' + (plp === null ? '' : pct(plp));
+            }
+            if (cost === null) { missingBuy = true; }
+            var name = c ? coinCell(c) : '<span>' + esc(h.id) + '</span>';
+            return '<tr><td>' + name + '</td><td>' + num(h.qty) + '</td><td>' + money(price) + '</td><td>' + money(value) + '</td><td>' + plCell +
+                '</td><td><button class="x-btn" data-rm-pf="' + i + '" aria-label="Remove holding">Remove</button></td></tr>';
+        }).join('');
+        $('pf-value').textContent = money(totalValue);
+        $('pf-cost').textContent = hasCost ? money(totalCost) : '--';
+        var plEl = $('pf-pl');
+        if (hasCost) {
+            var tpl = valueWithCost - totalCost;
+            plEl.textContent = (tpl >= 0 ? '+' : '-') + money(Math.abs(tpl));
+            plEl.className = 'value ' + (tpl >= 0 ? 'up' : 'down');
+            plEl.style.color = '';
+            $('pf-pl-sub').innerHTML = (totalCost > 0 ? pct(tpl / totalCost * 100) : '') + (missingBuy ? ' <span style="margin-left:6px">only holdings with a buy price</span>' : '') || '&nbsp;';
+        } else {
+            plEl.textContent = '--'; plEl.className = 'value'; $('pf-pl-sub').textContent = 'Add buy prices to see profit/loss';
+        }
+    }
+
+    /* ---------- alerts ---------- */
+
+    function renderAlerts() {
+        var cur = state.currency, body = $('al-rows');
+        $('al-target-label').textContent = 'Target price (' + cur.toUpperCase() + ')';
+        var perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+        $('al-hint').textContent = 'Alerts are checked every time prices refresh (about once a minute) while this page is open. ' +
+            (perm === 'granted' ? 'Browser notifications are on.' : 'Turn on notifications in Settings to also get a popup when another tab is active.');
+        if (!state.alerts.length) {
+            body.innerHTML = '<tr><td colspan="4" class="empty">No alerts yet.</td></tr>';
+            return;
+        }
+        body.innerHTML = state.alerts.map(function (a, i) {
+            var c = coinById(a.id);
+            var status = a.triggeredAt ? '<span class="badge done">Triggered ' + esc(new Date(a.triggeredAt).toLocaleTimeString()) + '</span>' : '<span class="badge active">Active</span>';
+            return '<tr><td>' + (c ? coinCell(c) : esc(a.id)) + '</td><td>Price ' + (a.dir === 'above' ? 'above ' : 'below ') + money(a.target, false, a.cur) + '</td><td>' + status +
+                '</td><td><button class="x-btn" data-rm-al="' + i + '" aria-label="Remove alert">Remove</button></td></tr>';
+        }).join('');
+    }
+
+    function checkAlerts() {
+        var changed = false;
+        state.alerts.forEach(function (a) {
+            if (a.triggeredAt) { return; }
+            var c = coinById(a.id);
+            if (!c || typeof c.current_price !== 'number') { return; }
+            var target = convert(a.target, a.cur, state.currency);
+            if (target === null) { return; }
+            var hit = a.dir === 'above' ? c.current_price >= target : c.current_price <= target;
+            if (!hit) { return; }
+            a.triggeredAt = Date.now();
+            changed = true;
+            var msg = c.name + ' is now ' + money(c.current_price) + ' (' + (a.dir === 'above' ? 'above ' : 'below ') + money(target) + ')';
+            toast('Price alert: ' + msg);
+            try {
+                if (typeof Notification !== 'undefined' && Notification.permission === 'granted') { new Notification('AlphaTrack price alert', { body: msg }); }
+            } catch (e) { /* notifications not available */ }
+        });
+        if (changed) { save('alphatrack_alerts', state.alerts); }
+    }
+
+    /* ---------- news ---------- */
+
+    function loadNews(force) {
+        if (!force && state.news && Date.now() - state.newsAt < 10 * 60 * 1000) { renderNews(); return; }
+        $('news-list').innerHTML = '<div class="card empty">Loading news...</div>';
+        getJSON(NEWS_URL).then(function (res) {
+            if (!res || !Array.isArray(res.Data)) { throw new Error('Unexpected news response'); }
+            state.news = res.Data.slice(0, 30);
+            state.newsAt = Date.now();
+            renderNews();
+        }).catch(function (e) {
+            $('news-list').innerHTML = '<div class="card empty">Could not load news: ' + esc(e.message) + '</div>';
+        });
+    }
+    function renderNews() {
+        var list = state.news || [];
+        if (!list.length) { $('news-list').innerHTML = '<div class="card empty">No news available right now.</div>'; return; }
+        $('news-list').innerHTML = list.map(function (n) {
+            var body = String(n.body || '');
+            if (body.length > 180) { body = body.slice(0, 180).replace(/\s+\S*$/, '') + '...'; }
+            var source = (n.source_info && n.source_info.name) || n.source || '';
+            return '<a class="news-item" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener noreferrer"><h3>' + esc(n.title) + '</h3>' +
+                (body ? '<p>' + esc(body) + '</p>' : '') + '<div class="meta">' + esc(source) + ' · ' + esc(timeAgo(n.published_on)) + '</div></a>';
+        }).join('');
+    }
+
+    /* ---------- converter ---------- */
+
+    function renderConverter() {
+        var res = $('cv-result'), sub = $('cv-sub'), grid = $('cv-grid');
+        grid.innerHTML = '';
+        var from = coinById($('cv-from').value);
+        var amount = parseFloat($('cv-amount').value);
+        if (!from || isNaN(amount) || amount < 0) { res.textContent = '--'; sub.textContent = state.coins.length ? 'Enter an amount.' : 'Waiting for prices...'; return; }
+        var toVal = $('cv-to').value, valueNow = amount * from.current_price;   // in state.currency
+        var label = num(amount) + ' ' + from.symbol.toUpperCase();
+        if (toVal.indexOf('coin:') === 0) {
+            var to = coinById(toVal.slice(5));
+            if (!to || !to.current_price) { res.textContent = '--'; return; }
+            res.textContent = num(valueNow / to.current_price, 8) + ' ' + to.symbol.toUpperCase();
+            sub.textContent = label + ' = ' + res.textContent;
+        } else {
+            var out = convert(valueNow, state.currency, toVal);
+            if (out === null) { res.textContent = '--'; sub.textContent = 'Exchange rates are not loaded yet. Press "Force Update Data" and try again.'; return; }
+            res.textContent = money(out, false, toVal);
+            sub.textContent = label + ' = ' + res.textContent;
+        }
+        var cells = ['usd', 'inr', 'eur'].map(function (k) {
+            var v = convert(valueNow, state.currency, k);
+            return v === null ? '' : '<div><small>' + k.toUpperCase() + '</small>' + esc(money(v, false, k)) + '</div>';
+        }).join('');
+        grid.innerHTML = cells;
+    }
+
+    /* ---------- coin detail modal ---------- */
+
+    function openCoin(id) {
+        var c = coinById(id);
+        if (!c) { return; }
+        state.modal.id = id;
+        $('m-img').src = c.image;
+        $('m-title').textContent = c.name + ' (' + c.symbol.toUpperCase() + ')';
+        $('m-price').textContent = money(c.current_price);
+        $('m-change').innerHTML = pct(ch24(c)) + ' <span class="hint" style="margin:0 0 0 6px">24h</span>';
+        $('m-stats').innerHTML = [
+            ['24h High', money(c.high_24h)], ['24h Low', money(c.low_24h)], ['Market Cap', money(c.market_cap, true)],
+            ['Volume (24h)', money(c.total_volume, true)], ['All-Time High', money(c.ath)],
+            ['Circulating', c.circulating_supply ? num(c.circulating_supply, 0) + ' ' + c.symbol.toUpperCase() : '--']
+        ].map(function (s) { return '<div><small>' + esc(s[0]) + '</small>' + esc(s[1]) + '</div>'; }).join('');
+        $('modal').classList.remove('hidden');
+        $('m-close').focus();
+        loadChart(state.modal.days);
+    }
+    function closeModal() { $('modal').classList.add('hidden'); state.modal.id = null; }
+
+    function loadChart(days) {
+        state.modal.days = days;
+        document.querySelectorAll('#m-ranges button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-days') === String(days)); });
+        var box = $('m-chart'), id = state.modal.id, token = ++state.modal.req;
+        box.innerHTML = '<div class="chart-msg">Loading chart...</div>';
+        getJSON(API + '/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=' + state.currency + '&days=' + days).then(function (d) {
+            if (token !== state.modal.req) { return; }
+            if (!d || !Array.isArray(d.prices) || d.prices.length < 2) { throw new Error('No chart data'); }
+            drawChart(box, d.prices);
+        }).catch(function (e) {
+            if (token !== state.modal.req) { return; }
+            box.innerHTML = '<div class="chart-msg">Could not load chart: ' + esc(e.message) + '</div>';
+        });
+    }
+
+    function drawChart(box, prices) {
+        var W = 600, H = 240, padL = 8, padR = 8, padT = 24, padB = 10;
+        var vals = prices.map(function (p) { return p[1]; });
+        var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals), range = max - min || 1;
+        var xs = function (i) { return padL + (i / (prices.length - 1)) * (W - padL - padR); };
+        var ys = function (v) { return padT + (1 - (v - min) / range) * (H - padT - padB); };
+        var pts = prices.map(function (p, i) { return xs(i).toFixed(1) + ',' + ys(p[1]).toFixed(1); }).join(' ');
+        var up = vals[vals.length - 1] >= vals[0];
+        var color = up ? '#39FF14' : '#ff4d5e';
+        var area = padL + ',' + (H - padB) + ' ' + pts + ' ' + (W - padR) + ',' + (H - padB);
+        box.innerHTML = '<div class="chart-tip" id="m-tip">' + esc(money(vals[vals.length - 1])) + '</div>' +
+            '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" id="m-svg">' +
+            '<polygon points="' + area + '" fill="' + color + '" opacity="0.10"/>' +
+            '<polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' +
+            '<line id="m-line" x1="0" x2="0" y1="' + padT + '" y2="' + (H - padB) + '" stroke="#848e9c" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0"/></svg>';
+        var svg = $('m-svg'), line = $('m-line'), tip = $('m-tip');
+        function move(ev) {
+            var rect = svg.getBoundingClientRect();
+            var x = (ev.clientX - rect.left) / rect.width;
+            var i = Math.max(0, Math.min(prices.length - 1, Math.round(x * (prices.length - 1))));
+            var lx = xs(i);
+            line.setAttribute('x1', lx); line.setAttribute('x2', lx); line.setAttribute('opacity', '1');
+            var d = new Date(prices[i][0]);
+            tip.textContent = money(prices[i][1]) + '  ·  ' + d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+        svg.addEventListener('pointermove', move);
+        svg.addEventListener('pointerleave', function () {
+            line.setAttribute('opacity', '0'); tip.textContent = money(vals[vals.length - 1]);
+        });
+    }
+
+    /* ---------- main render ---------- */
+
+    function renderStatus() {
+        if (state.loading) { $('status').textContent = 'Updating...'; return; }
+        if (!state.updatedAt) { $('status').textContent = 'Waiting for data...'; return; }
+        $('status').textContent = 'Last updated: ' + state.updatedAt.toLocaleTimeString() + '  ·  Next refresh in ' + state.countdown + 's';
+    }
+
+    function renderNotif() {
+        var supported = typeof Notification !== 'undefined';
+        var perm = supported ? Notification.permission : 'unsupported';
+        $('notif-btn').disabled = !supported || perm === 'granted';
+        $('notif-btn').textContent = perm === 'granted' ? 'Notifications enabled' : 'Enable notifications';
+        $('notif-hint').textContent = !supported ? 'This browser does not support notifications.' :
+            perm === 'denied' ? 'Notifications are blocked. Allow them from the lock icon in the address bar.' : '';
+    }
+
+    function render() {
+        var v = state.view;
+        $('view-title').textContent = TITLES[v];
+        document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-view') === v); });
+        var showMarket = v === 'market' || v === 'watchlist';
+        $('sec-market').classList.toggle('hidden', !showMarket);
+        $('stats').classList.toggle('hidden', v !== 'market');
+        ['portfolio', 'alerts', 'news', 'converter', 'settings'].forEach(function (s) { $('sec-' + s).classList.toggle('hidden', v !== s); });
+        $('search').classList.toggle('hidden', !showMarket);
+        $('currency').value = state.currency;
+        renderStats();
+        if (showMarket) { renderRows(); }
+        if (v === 'portfolio') { renderPortfolio(); }
+        if (v === 'alerts') { renderAlerts(); }
+        if (v === 'converter') { renderConverter(); }
+        if (v === 'news') { renderNews(); }
+        if (v === 'settings') { renderNotif(); }
+        renderStatus();
+    }
+
+    /* ---------- events ---------- */
+
+    $('nav').addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-view]');
+        if (!btn) { return; }
+        state.view = btn.getAttribute('data-view');
+        render();
+        if (state.view === 'news') { loadNews(false); }
+    });
+
+    document.addEventListener('click', function (e) {
+        var open = e.target.closest('[data-open]');
+        if (open) { openCoin(open.getAttribute('data-open')); return; }
+        var star = e.target.closest('.star');
+        if (star) {
+            var id = star.getAttribute('data-id'), i = state.watch.indexOf(id);
+            if (i === -1) { state.watch.push(id); } else { state.watch.splice(i, 1); }
+            save('alphatrack_watch', state.watch);
+            renderRows();
+            return;
+        }
+        var rp = e.target.closest('[data-rm-pf]');
+        if (rp) { state.portfolio.splice(parseInt(rp.getAttribute('data-rm-pf'), 10), 1); save('alphatrack_portfolio', state.portfolio); renderPortfolio(); return; }
+        var ra = e.target.closest('[data-rm-al]');
+        if (ra) { state.alerts.splice(parseInt(ra.getAttribute('data-rm-al'), 10), 1); save('alphatrack_alerts', state.alerts); renderAlerts(); return; }
+    });
+
+    document.querySelector('#market-table thead').addEventListener('click', function (e) {
+        var th = e.target.closest('th[data-sort]');
+        if (!th) { return; }
+        var key = th.getAttribute('data-sort');
+        if (state.sort.key === key) { state.sort.dir *= -1; } else { state.sort = { key: key, dir: 1 }; }
+        renderRows();
+    });
+
+    $('search').addEventListener('input', function (e) { state.search = e.target.value; renderRows(); });
+    $('refresh-btn').addEventListener('click', function () { if (state.view === 'news') { loadNews(true); } refresh(); });
+
+    $('pf-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var qty = parseFloat($('pf-qty').value), buyRaw = $('pf-buy').value.trim(), buy = buyRaw === '' ? null : parseFloat(buyRaw);
+        if (!$('pf-coin').value || isNaN(qty) || qty <= 0 || (buy !== null && (isNaN(buy) || buy < 0))) { return; }
+        state.portfolio.push({ id: $('pf-coin').value, qty: qty, buy: buy, cur: state.currency });
+        save('alphatrack_portfolio', state.portfolio);
+        $('pf-qty').value = ''; $('pf-buy').value = '';
+        renderPortfolio();
+    });
+
+    $('al-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var target = parseFloat($('al-target').value);
+        if (!$('al-coin').value || isNaN(target) || target <= 0) { return; }
+        state.alerts.push({ id: $('al-coin').value, dir: $('al-dir').value, target: target, cur: state.currency, triggeredAt: null });
+        save('alphatrack_alerts', state.alerts);
+        $('al-target').value = '';
+        renderAlerts();
+        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+            try { Notification.requestPermission().then(function () { renderAlerts(); }); } catch (err) { /* ignore */ }
+        }
+        checkAlerts();
+        renderAlerts();
+    });
+
+    ['cv-amount', 'cv-from', 'cv-to'].forEach(function (id) { $(id).addEventListener('input', renderConverter); });
+    $('cv-swap').addEventListener('click', function () {
+        var to = $('cv-to').value;
+        if (to.indexOf('coin:') !== 0) { return; }
+        var f = $('cv-from').value;
+        $('cv-from').value = to.slice(5);
+        $('cv-to').value = 'coin:' + f;
+        renderConverter();
+    });
+
+    $('currency').addEventListener('change', function (e) {
+        state.currency = e.target.value;
+        save('alphatrack_currency', state.currency);
+        state.coins = [];
+        refresh();
+        render();
+    });
+    $('clear-watch').addEventListener('click', function () { state.watch = []; save('alphatrack_watch', state.watch); toast('Watchlist cleared'); });
+    $('clear-pf').addEventListener('click', function () { state.portfolio = []; save('alphatrack_portfolio', state.portfolio); toast('Portfolio cleared'); });
+    $('clear-al').addEventListener('click', function () { state.alerts = []; save('alphatrack_alerts', state.alerts); toast('Alerts cleared'); });
+    $('notif-btn').addEventListener('click', function () {
+        if (typeof Notification === 'undefined') { return; }
+        try { Notification.requestPermission().then(renderNotif); } catch (err) { renderNotif(); }
+    });
+
+    $('m-close').addEventListener('click', closeModal);
+    $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) { closeModal(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeModal(); } });
+    $('m-ranges').addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-days]');
+        if (b && state.modal.id) { loadChart(parseInt(b.getAttribute('data-days'), 10)); }
+    });
+
+    setInterval(function () {
+        if (state.loading) { return; }
+        state.countdown -= 1;
+        if (state.countdown <= 0) { refresh(); } else { renderStatus(); }
+    }, 1000);
+
+    render();
+    refresh();
+})();
+</script>
+</body>
+</html>
