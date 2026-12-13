@@ -157,25 +157,33 @@
         #toasts { position: fixed; top: 16px; right: 16px; display: flex; flex-direction: column; gap: 10px; z-index: 60; max-width: calc(100vw - 32px); }
         .toast { background: var(--panel); border: 1px solid var(--gold); color: var(--text); padding: 12px 16px; border-radius: 10px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); cursor: pointer; max-width: 360px; font-size: 0.92rem; line-height: 1.4; }
 
+        /* Insights */
+        .sidebar { position: sticky; top: 0; align-self: flex-start; height: 100vh; }
+        .gauge { position: relative; height: 8px; border-radius: 8px; margin-top: 14px; background: linear-gradient(90deg, #ff4d5e 0%, #ff9f43 25%, #ffd54a 50%, #a4e04a 75%, #39FF14 100%); }
+        .gauge i { position: absolute; top: -4px; width: 4px; height: 16px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--panel); transform: translateX(-50%); transition: left 0.6s ease; }
+        .insights { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; margin-bottom: 26px; }
+        .mood h2 { margin-bottom: 8px; }
+        .mood p { color: var(--text); line-height: 1.6; font-size: 0.98rem; }
+        .mood small { display: block; color: var(--muted); margin-top: 10px; }
+        .movers h2 { margin-bottom: 10px; }
+        .mover-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #262b38; font-size: 0.95rem; }
+        .mover-row:last-child { border-bottom: none; }
+        .mover-row b { font-weight: 600; }
+        .mover-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .mover-cols h3 { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+        :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+        @media (max-width: 900px) { .insights { grid-template-columns: 1fr; } }
         .disclaimer { color: #5d6678; font-size: 0.8rem; margin-top: 24px; text-align: center; }
 
         @media (max-width: 768px) {
             .app { flex-direction: column; }
-            .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #333; padding: 14px 12px 8px; }
+            .sidebar { position: static; height: auto; width: 100%; border-right: none; border-bottom: 1px solid #333; padding: 14px 12px 8px; }
             .logo { margin: 0 0 10px 6px; }
             .nav { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
             .nav button { margin: 0; text-align: center; padding: 10px 12px; font-size: 0.9rem; }
             main { padding: 20px 14px; width: 100%; }
             #search { min-width: 0; flex: 1; }
-        }
-    </style>
-    <style>
-        th, td { padding: 12px 8px; }
-        .spark { width: 70px; }
-        @media (min-width: 769px) {
-            .sidebar { width: 200px; }
-            main { padding: 32px 24px; }
-            #search { min-width: 280px; }
         }
     </style>
 </head>
@@ -201,7 +209,7 @@
                 <p id="status">Loading...</p>
             </div>
             <div class="actions">
-                <input id="search" type="search" placeholder="Search any coin (e.g. pepe, sol)">
+                <input id="search" type="search" placeholder="Search coin (e.g. bitcoin, sol)">
                 <button id="refresh-btn" class="btn">Force Update Data</button>
             </div>
         </div>
@@ -214,7 +222,11 @@
                 <div class="card"><div class="label">Total Market Cap</div><div class="value" id="st-mcap">--</div><div class="sub" id="st-mcap-sub">&nbsp;</div></div>
                 <div class="card"><div class="label">24h Volume</div><div class="value" id="st-vol">--</div><div class="sub">All coins</div></div>
                 <div class="card"><div class="label">BTC Dominance</div><div class="value" id="st-dom">--</div><div class="sub">Share of total market cap</div></div>
-                <div class="card"><div class="label">Fear &amp; Greed Index</div><div class="value" id="st-fng">--</div><div class="sub" id="st-fng-sub">&nbsp;</div></div>
+                <div class="card"><div class="label">Fear &amp; Greed Index</div><div class="value" id="st-fng">--</div><div class="sub" id="st-fng-sub">&nbsp;</div><div class="gauge" aria-hidden="true"><i id="fng-mark" style="left:0%"></i></div></div>
+            </div>
+            <div id="insights" class="insights">
+                <div class="card mood"><h2>Market mood</h2><p id="mood-text">Waiting for data...</p><small>Auto-generated from the numbers above. Not financial advice.</small></div>
+                <div class="card movers"><h2>Biggest moves, 24h</h2><div class="mover-cols"><div><h3>Gainers</h3><div id="mv-up"></div></div><div><h3>Losers</h3><div id="mv-down"></div></div></div></div>
             </div>
             <div class="table-wrap">
                 <table id="market-table">
@@ -386,9 +398,7 @@
         updatedAt: null,
         countdown: REFRESH_SECONDS,
         loading: false,
-        modal: { id: null, days: 7, req: 0 },
-        extra: [],
-        extraIds: asArray(load('alphatrack_extra', []))
+        modal: { id: null, days: 7, req: 0 }
     };
 
     /* ---------- helpers ---------- */
@@ -440,8 +450,7 @@
         return Math.floor(s / 86400) + ' d ago';
     }
     function coinById(id) {
-        var all = allCoins();
-        for (var i = 0; i < all.length; i++) { if (all[i].id === id) { return all[i]; } }
+        for (var i = 0; i < state.coins.length; i++) { if (state.coins[i].id === id) { return state.coins[i]; } }
         return null;
     }
     function ch24(c) { return c.price_change_percentage_24h_in_currency !== undefined ? c.price_change_percentage_24h_in_currency : c.price_change_percentage_24h; }
@@ -501,7 +510,7 @@
 
         var cur = state.currency;
         var reqs = [
-            getJSON(API + '/coins/markets?vs_currency=' + cur + '&order=market_cap_desc&per_page=100&page=1&sparkline=true&price_change_percentage=24h,7d'),
+            getJSON(API + '/coins/markets?vs_currency=' + cur + '&order=market_cap_desc&per_page=50&page=1&sparkline=true&price_change_percentage=24h,7d'),
             getJSON(API + '/global'),
             getJSON(FNG_URL)
         ];
@@ -541,7 +550,6 @@
             state.countdown = REFRESH_SECONDS;
             $('refresh-btn').disabled = false;
             if (!usedCache && m.status === 'fulfilled') { checkAlerts(); }
-            loadExtras();
             fillCoinSelects();
             render();
         });
@@ -579,11 +587,38 @@
             $('st-fng').textContent = v;
             $('st-fng').style.color = 'hsl(' + Math.round(v * 1.2) + ', 85%, 55%)';
             $('st-fng-sub').textContent = state.fng.value_classification;
+            $('fng-mark').style.left = Math.max(2, Math.min(98, v)) + '%';
         }
+        renderInsights();
+    }
+
+    function renderInsights() {
+        var g = state.global, f = state.fng, parts = [];
+        if (f) {
+            var v = parseInt(f.value, 10);
+            parts.push(v <= 25 ? 'Sentiment is in extreme fear (' + v + '/100), so traders are selling or staying out.' :
+                v <= 45 ? 'Sentiment is fearful (' + v + '/100).' :
+                v <= 55 ? 'Sentiment is neutral (' + v + '/100).' :
+                v <= 75 ? 'Sentiment is greedy (' + v + '/100).' :
+                'Sentiment is in extreme greed (' + v + '/100), so prices may be stretched.');
+        }
+        if (g && g.market_cap_percentage && typeof g.market_cap_percentage.btc === 'number') {
+            var d = g.market_cap_percentage.btc;
+            parts.push('Bitcoin holds ' + d.toFixed(1) + '% of the market, ' + (d >= 55 ? 'which favours BTC over altcoins.' : d >= 45 ? 'a balanced share between BTC and altcoins.' : 'so altcoins carry more weight than usual.'));
+        }
+        if (g && typeof g.market_cap_change_percentage_24h_usd === 'number') {
+            var c = g.market_cap_change_percentage_24h_usd;
+            parts.push('Total market cap is ' + (c >= 0 ? 'up ' : 'down ') + Math.abs(c).toFixed(2) + '% in 24h.');
+        }
+        $('mood-text').textContent = parts.length ? parts.join(' ') : 'Waiting for data...';
+        var withCh = state.coins.filter(function (x) { return typeof ch24(x) === 'number'; }).sort(function (a, b) { return ch24(b) - ch24(a); });
+        var row = function (x) { return '<div class="mover-row"><b>' + esc(x.symbol.toUpperCase()) + '</b><span>' + pct(ch24(x)) + '</span></div>'; };
+        $('mv-up').innerHTML = withCh.slice(0, 3).map(row).join('') || '--';
+        $('mv-down').innerHTML = withCh.slice(-3).reverse().map(row).join('') || '--';
     }
 
     function visibleCoins() {
-        var list = (state.view === 'watchlist' || state.search.trim()) ? allCoins() : state.coins.slice();
+        var list = state.coins.slice();
         if (state.view === 'watchlist') { list = list.filter(function (c) { return state.watch.indexOf(c.id) !== -1; }); }
         var q = state.search.trim().toLowerCase();
         if (q) {
@@ -633,7 +668,7 @@
     /* ---------- coin selects ---------- */
 
     function coinOptions(selected) {
-        return allCoins().map(function (c) {
+        return state.coins.map(function (c) {
             return '<option value="' + esc(c.id) + '"' + (c.id === selected ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(c.symbol.toUpperCase()) + ')</option>';
         }).join('');
     }
@@ -646,7 +681,7 @@
         var from = $('cv-from'), to = $('cv-to'), pf = from.value || 'bitcoin', pt = to.value || 'usd';
         from.innerHTML = coinOptions(pf);
         to.innerHTML = '<optgroup label="Currency"><option value="usd">USD ($)</option><option value="inr">INR (₹)</option><option value="eur">EUR (€)</option></optgroup>' +
-            '<optgroup label="Coins">' + allCoins().map(function (c) {
+            '<optgroup label="Coins">' + state.coins.map(function (c) {
                 return '<option value="coin:' + esc(c.id) + '">' + esc(c.name) + ' (' + esc(c.symbol.toUpperCase()) + ')</option>';
             }).join('') + '</optgroup>';
         to.value = pt;
@@ -883,6 +918,7 @@
         var showMarket = v === 'market' || v === 'watchlist';
         $('sec-market').classList.toggle('hidden', !showMarket);
         $('stats').classList.toggle('hidden', v !== 'market');
+        $('insights').classList.toggle('hidden', v !== 'market');
         ['portfolio', 'alerts', 'news', 'converter', 'settings'].forEach(function (s) { $('sec-' + s).classList.toggle('hidden', v !== s); });
         $('search').classList.toggle('hidden', !showMarket);
         $('currency').value = state.currency;
@@ -894,53 +930,6 @@
         if (v === 'news') { renderNews(); }
         if (v === 'settings') { renderNotif(); }
         renderStatus();
-    }
-
-    /* ---------- extra coins (search beyond top 50) ---------- */
-
-    function allCoins() {
-        var seen = {}, out = [];
-        state.coins.concat(state.extra).forEach(function (c) {
-            if (!seen[c.id]) { seen[c.id] = true; out.push(c); }
-        });
-        return out;
-    }
-
-    function loadExtras() {
-        if (!state.extraIds.length) { return; }
-        getJSON(API + '/coins/markets?vs_currency=' + state.currency + '&ids=' + state.extraIds.join(',') + '&sparkline=true&price_change_percentage=24h,7d').then(function (list) {
-            if (!Array.isArray(list)) { return; }
-            state.extra = list;
-            fillCoinSelects();
-            render();
-        }).catch(function () { /* keep old extras */ });
-    }
-
-    var searchTimer = null, lastRemote = '';
-    function searchSoon() {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(searchRemote, 700);
-    }
-    function searchRemote() {
-        var q = state.search.trim().toLowerCase();
-        if (q.length < 2 || q === lastRemote) { return; }
-        lastRemote = q;
-        getJSON(API + '/search?query=' + encodeURIComponent(q)).then(function (res) {
-            var found = res && Array.isArray(res.coins) ? res.coins.slice(0, 5) : [];
-            var ids = found.map(function (c) { return c.id; }).filter(function (id) { return !coinById(id); });
-            if (!ids.length) { return null; }
-            return getJSON(API + '/coins/markets?vs_currency=' + state.currency + '&ids=' + ids.join(',') + '&sparkline=true&price_change_percentage=24h,7d');
-        }).then(function (list) {
-            if (!Array.isArray(list)) { return; }
-            list.forEach(function (c) {
-                if (!coinById(c.id)) { state.extra.push(c); }
-                if (state.extraIds.indexOf(c.id) === -1) { state.extraIds.push(c.id); }
-            });
-            state.extraIds = state.extraIds.slice(-30);
-            save('alphatrack_extra', state.extraIds);
-            fillCoinSelects();
-            renderRows();
-        }).catch(function () { lastRemote = ''; });
     }
 
     /* ---------- events ---------- */
@@ -978,7 +967,7 @@
         renderRows();
     });
 
-    $('search').addEventListener('input', function (e) { state.search = e.target.value; renderRows(); searchSoon(); });
+    $('search').addEventListener('input', function (e) { state.search = e.target.value; renderRows(); });
     $('refresh-btn').addEventListener('click', function () { if (state.view === 'news') { loadNews(true); } refresh(); });
 
     $('pf-form').addEventListener('submit', function (e) {
@@ -1020,7 +1009,6 @@
         state.currency = e.target.value;
         save('alphatrack_currency', state.currency);
         state.coins = [];
-        state.extra = [];
         refresh();
         render();
     });
