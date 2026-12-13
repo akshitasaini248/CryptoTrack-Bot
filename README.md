@@ -1,43 +1,55 @@
 # CryptoTrack-Bot (AlphaTrack)
 
-A simple dark-themed dashboard that shows live Bitcoin and Ethereum prices in USD. Built with plain HTML, CSS and JavaScript, with no build step and no API key.
+A dark-themed crypto dashboard built with plain HTML, CSS and JavaScript. No build step, no framework and no API key. Everything you save (watchlist, portfolio, alerts) stays in your own browser.
 
 ## Features
 
-- Live BTC and ETH prices from the free [CoinGecko](https://www.coingecko.com/) public API
-- Auto-refresh every 30 seconds
-- "Force Update Data" button to refresh on demand
-- Responsive layout (cards stack on mobile)
-- Shows "Unavailable" if the API cannot be reached
+**Market**
+- Top 50 coins by market cap: price, 24h change, 7d change, market cap and a 7-day mini chart
+- Market summary: total market cap, 24h volume, BTC dominance and the Fear & Greed Index
+- Search, and click a column header to sort
+- Click any coin to open a detailed price chart (24h, 7d, 30d, 1y) with hover values, plus 24h high/low, volume and all-time high
+
+**Tools**
+- **Portfolio**: add your coins, quantity and buy price. See total value, invested amount and profit/loss, also when you switch currency
+- **Price alerts**: set a target price above or below. You get an in-page notice and an optional browser notification
+- **Converter**: convert any coin to USD, INR, EUR or another coin
+- **News**: latest crypto headlines
+- **Watchlist**: star the coins you follow
+
+**General**
+- USD, INR and EUR support
+- Auto-refresh every 60 seconds, plus a "Force Update Data" button
+- If the API is rate limited or offline, the last saved prices are shown with a clear message
+- Responsive layout for mobile
 
 ## Run it
 
 1. Clone or download this repo.
-2. Open `index.html` in any browser.
+2. Open `index.html` in any browser, or use the GitHub Pages link.
 
-That's it. The page fetches prices directly from CoinGecko, so you need an internet connection.
+You need an internet connection because data is fetched directly in the browser.
 
-## How it works
+## Data sources
 
-`index.html` calls:
+- [CoinGecko public API](https://www.coingecko.com/en/api): prices, charts and global stats
+- [alternative.me](https://alternative.me/crypto/fear-and-greed-index/): Fear & Greed Index
+- [CryptoCompare](https://min-api.cryptocompare.com/): news headlines
 
-```
-https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd
-```
-
-and writes the returned prices into the two cards. The CoinGecko free tier is rate limited, so avoid refreshing very rapidly.
+The free CoinGecko tier is rate limited. If you see "Rate limit reached", wait a minute and press "Force Update Data".
 
 ## Notes
 
-- "Market Sentiment" is a static placeholder for now.
-- "Crypto Assets", "Stock Watchlist" and "Settings" in the sidebar are not wired up yet.
-- No API keys or secrets are used or stored in this project.
+- Price alerts are checked each time prices refresh, and only while the page is open in a browser tab. This is a web page, not a background service.
+- Browser notifications need permission (Settings tab) and work best on the https GitHub Pages link.
+- The portfolio and watchlist can hold coins from the top 50 list.
+- No API keys, accounts or secrets are used or stored in this project.
 
 ## Roadmap
 
-- More coins and a search box
-- Price change percentage and a small chart
-- Real market sentiment data
+- More than the top 50 coins
+- Portfolio history chart
+- Export portfolio to CSV
 
 ## Disclaimer
 
