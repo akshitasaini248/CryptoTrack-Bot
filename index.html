@@ -501,7 +501,7 @@
 
         var cur = state.currency;
         var reqs = [
-            getJSON(API + '/coins/markets?vs_currency=' + cur + '&order=market_cap_desc&per_page=50&page=1&sparkline=true&price_change_percentage=24h,7d'),
+            getJSON(API + '/coins/markets?vs_currency=' + cur + '&order=market_cap_desc&per_page=100&page=1&sparkline=true&price_change_percentage=24h,7d'),
             getJSON(API + '/global'),
             getJSON(FNG_URL)
         ];
@@ -924,10 +924,6 @@
     function searchRemote() {
         var q = state.search.trim().toLowerCase();
         if (q.length < 2 || q === lastRemote) { return; }
-        var local = allCoins().filter(function (c) {
-            return c.name.toLowerCase().indexOf(q) !== -1 || c.symbol.toLowerCase().indexOf(q) !== -1 || c.id.indexOf(q) !== -1;
-        }).length;
-        if (local >= 3) { return; }
         lastRemote = q;
         getJSON(API + '/search?query=' + encodeURIComponent(q)).then(function (res) {
             var found = res && Array.isArray(res.coins) ? res.coins.slice(0, 5) : [];
